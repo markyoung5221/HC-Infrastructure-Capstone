@@ -12,7 +12,7 @@ conn_params = {
     "host": "10.0.3.3",
     "database": "healthconnect_db",
     "user": "hc_admin",
-    "password": "SecurePassword123"
+    "password": "sprint4"
 }
 
 # Get the local hostname of the VM serving this specific request

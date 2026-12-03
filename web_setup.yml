@@ -43,7 +43,7 @@
               "host": "10.0.3.3",
               "database": "healthconnect_db",
               "user": "hc_admin",
-              "password": "SecurePassword123"
+              "password": "sprint4"
           }
 
           try:
@@ -65,6 +65,14 @@
               print("Content-Type: text/html\n")
               print(f"<html><body><h2>System Error</h2><p style='color:red;'>✘ Connection Failed</p></body></html>")
 
+    - name: Deploy HealthConnect frontend
+      copy:
+        src: frontend/index.html
+        dest: /var/www/html/index.html
+        owner: www-data
+        group: www-data
+        mode: '0644'
+        
     - name: Configure Nginx for CGI
       blockinfile:
         path: /etc/nginx/sites-available/default

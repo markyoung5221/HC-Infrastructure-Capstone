@@ -1,0 +1,61 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HealthConnect Secure Portal</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f0f4f8;
+            margin: 0;
+            padding: 30px;
+            color: #243447;
+        }
+
+        .container {
+            max-width: 950px;
+            margin: 30px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #176b87;
+        }
+
+        .status {
+            color: green;
+            font-weight: bold;
+        }
+
+        iframe {
+            width: 100%;
+            min-height: 350px;
+            border: none;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <h1>HealthConnect Secure Portal</h1>
+
+    <p>Welcome to the HealthConnect healthcare platform.</p>
+
+    <p class="status">● Live Database Connection</p>
+
+    <h2>Patient Information</h2>
+
+    <iframe src="/fetch_data.py" title="Live Patient Data">
+    </iframe>
+
+</div>
+
+</body>
+</html>
