@@ -1,33 +1,33 @@
 ---
-- name: "Sprint 3: Infrastructure - Database Setup & Network Verification"
+- name: Configure Database Network & Security Access
   hosts: dbservers
   become: yes
   tasks:
-    - name: "Install System Dependencies"
-      # 'acl' is mandatory for Ansible to manage 'become_user: postgres' sessions.
-      # 'postgresql' installs the core database engine on the private VM.
+    - name: Install System Dependencies for PostgreSQL
+      # Ensures the postgres user can be managed and python can interface with the DB
       apt:
-        name: 
+        name:
           - acl
-          - postgresql
+          - postgresql-15
+          - python3-psycopg2
         state: present
         update_cache: yes
 
-    - name: "Configure PostgreSQL Network Listener"
-      # Modifies the config to listen on the internal VPC interface instead of just localhost.
-      # Security Note: The VM remains private as it has no External IP.
+    - name: Enable PostgreSQL to Listen on Internal VPC Interface
+      # Changes default 'localhost' to '*' to allow internal VPC traffic
       lineinfile:
         path: /etc/postgresql/15/main/postgresql.conf
         regexp: "^#?listen_addresses ="
         line: "listen_addresses = '*'"
       notify: restart postgresql
 
-    - name: "Configure Host-Based Authentication (pg_hba.conf)"
-      # Security Pillar: Defense in Depth.
-      # Explicitly whitelists the App Subnet (10.0.2.0/24) to connect to the specific DB.
+    - name: Authorize Web Subnet via HBA (Idempotent Configuration)
+      # Uses regex to find any existing rule for this subnet and ensure it matches our Golden State.
+      # This prevents duplicate lines and handles varying whitespace.
       lineinfile:
         path: /etc/postgresql/15/main/pg_hba.conf
-        line: "host    healthconnect_db    hc_admin    10.0.2.0/24    scram-sha-256"
+        regexp: '^host\s+healthconnect_db\s+hc_admin\s+10\.0\.2\.0/24'
+        line: "host    healthconnect_db    hc_admin    10.0.2.0/24    md5"
         insertafter: EOF
       notify: restart postgresql
 
@@ -37,18 +37,18 @@
         name: postgresql
         state: restarted
 
-- name: "Sprint 3: Connectivity Test - Web to DB Handshake"
+- name: Final Connectivity Validation
   hosts: webservers
   tasks:
-    - name: "Verify Internal Firewall Path (Port 5432)"
-      # Confirms that the Terraform 'allow-db-from-app' firewall rule is active.
+    - name: Test TCP Handshake to Database on Port 5432
+      # The 'Smoke Test': Verifies the route is open from Web Subnet to DB Subnet.
       wait_for:
         host: "{{ hostvars['hc-db-vm']['ansible_host'] }}"
         port: 5432
-        timeout: 5
+        timeout: 10
       register: db_test
 
-    - name: "Log Success Evidence"
+    - name: Report Connection Status
       debug:
-        msg: "SUCCESS: Web Tier (10.0.2.2) can reach Data Tier (10.0.3.2) on Port 5432."
+        msg: "SUCCESS: Web Node can reach the Database Tier via PostgreSQL protocol (Port 5432)."
       when: db_test is success

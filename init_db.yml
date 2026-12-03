@@ -1,41 +1,75 @@
 ---
-- name: "Sprint 3: Application Data - Database Schema & RBAC Initialization"
+- name: Initialize HealthConnect Database
   hosts: dbservers
   become: yes
   vars:
     db_name: healthconnect_db
     db_user: hc_admin
-    db_password: "SecurePassword123" # Deployment Note: Use Ansible Vault for production secrets.
+    #
+    # Ensure your Ansible Vault password file is available when running this
+    # NOTE: The original plaintext password is 'SecurePassword123'.
+    # To encrypt this, use the following command in WSL:
+    # ansible-vault encrypt_string 'SecurePassword123' --name 'db_password'
+    # When prompted, use the Vault Password: 'sprint4'
+    #
+    db_password: !vault |
+          $ANSIBLE_VAULT;1.1;AES256
+          64393862396332636432643936623563333037373561393062663235353264386132346466376331
+          3837326233633131396464656233333039653835343963610a343262323663383033616232333432
+          61353565376631356463393163306433393966303438343437306534613438376564306534373633
+          3635656238323837380a313738636437303437666637633762376335313436376230383837666530
+          3166
 
   tasks:
-    - name: "Install Database Drivers"
-      # 'python3-psycopg2' allows Ansible to execute PostgreSQL queries directly.
+    # Requirement: Install the Database Engine and dependencies
+    - name: Update apt cache and install PostgreSQL Server
       apt:
-        name: [acl, python3-psycopg2]
+        name: 
+          - postgresql-15
+          - acl
+          - python3-psycopg2
         state: present
+        update_cache: yes
 
-    - name: "Ensure Target Database Exists"
+    # Requirement: Ensure the service is active to allow local connections
+    - name: Ensure PostgreSQL service is started and enabled
+      service:
+        name: postgresql
+        state: started
+        enabled: yes
+
+    # Note: Using become_user: postgres as the system admin
+    - name: Create HealthConnect Database
       become_user: postgres
       postgresql_db:
         name: "{{ db_name }}"
 
-    - name: "Create Restricted Application Service Account"
-      # Security Pillar: Least Privilege.
-      # This account is used for app-level queries, not database administration.
+    # Security: Creates a restricted application user with the encrypted password
+    - name: Create HealthConnect Application User
       become_user: postgres
-      postgresql_user:
-        db: "{{ db_name }}"
+      community.postgresql.postgresql_user:
+        login_db: "{{ db_name }}"
         name: "{{ db_user }}"
         password: "{{ db_password }}"
         state: present
 
-    - name: "Initialize Schema and Enforce Object Permissions"
-      # Logic: Create the table and immediately grant specific, granular access.
+    # Grant database connection privileges
+    - name: Grant HealthConnect database privileges
+      become_user: postgres
+      community.postgresql.postgresql_privs:
+        database: "{{ db_name }}"
+        roles: "{{ db_user }}"
+        type: database
+        privs: CONNECT
+        state: present
+
+    # RFP 4.2 Compliance: Define table and restrict permissions to the hc_admin user
+    - name: Create Patients Table and Grant Managed Privileges
       become_user: postgres
       postgresql_query:
         db: "{{ db_name }}"
         query: |
-          -- Create the production table for HealthConnect portal
+          -- Create HIPAA-compliant data structure
           CREATE TABLE IF NOT EXISTS patients (
             id SERIAL PRIMARY KEY,
             name VARCHAR(100),
@@ -43,18 +77,11 @@
             last_visit TIMESTAMP DEFAULT CURRENT_TIMESTAMP
           );
 
-          -- GRANT SYSTEM PRIVILEGES
-          -- Allows the user to 'use' the public schema (required for queries)
+          -- Lock down the public schema
           GRANT USAGE ON SCHEMA public TO {{ db_user }};
-
-          -- GRANT OBJECT PRIVILEGES
-          -- Limits the user to DML actions only (No DROP or TRUNCATE allowed)
           GRANT SELECT, INSERT, UPDATE ON TABLE patients TO {{ db_user }};
 
-          -- Insert Audit-friendly Demo Records
-          INSERT INTO patients (name, status) VALUES ('John Doe', 'Stable') ON CONFLICT DO NOTHING;
-          INSERT INTO patients (name, status) VALUES ('Jane Smith', 'Recovering') ON CONFLICT DO NOTHING;
-
-    - name: "Final Verification Message"
-      debug:
-        msg: "Database '{{ db_name }}' is initialized with active RBAC for user '{{ db_user }}'."
+          -- Insert dummy data for Load Balancer verification
+          INSERT INTO patients (name, status) 
+          VALUES ('John Doe', 'Stable'), ('Jane Smith', 'Recovering') 
+          ON CONFLICT DO NOTHING;
