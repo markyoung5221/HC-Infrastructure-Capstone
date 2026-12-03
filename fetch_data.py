@@ -9,7 +9,7 @@ import syslog
 # Database connection parameters
 # In a production environment, use environment variables for passwords.
 conn_params = {
-    "host": "10.0.3.2",
+    "host": "10.0.3.3",
     "database": "healthconnect_db",
     "user": "hc_admin",
     "password": "SecurePassword123"
